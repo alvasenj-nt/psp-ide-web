@@ -1,0 +1,56 @@
+{
+  "esquema": 1,
+  "id": "psp-ut2-coordinacion-moq3v0",
+  "version": 1,
+  "titulo": "UT2 · Coordinación, semáforos y futuros",
+  "proyecto": "coordinacion",
+  "readme": "README.txt",
+  "resultado": {
+    "patron": "Resultado coherente: ([^ \n]+)",
+    "texto": "resultado coherente: $1"
+  },
+  "ejercicios": [
+    {
+      "paquete": "ejercicio1",
+      "principal": "Main",
+      "archivos": [
+        {
+          "nombre": "Almacen.java",
+          "editable": true
+        },
+        {
+          "nombre": "Main.java",
+          "editable": false
+        }
+      ]
+    },
+    {
+      "paquete": "ejercicio2",
+      "principal": "Main",
+      "archivos": [
+        {
+          "nombre": "Parking.java",
+          "editable": true
+        },
+        {
+          "nombre": "Main.java",
+          "editable": false
+        }
+      ]
+    },
+    {
+      "paquete": "ejercicio3",
+      "principal": "Main",
+      "archivos": [
+        {
+          "nombre": "Busqueda.java",
+          "editable": true
+        },
+        {
+          "nombre": "Main.java",
+          "editable": false
+        }
+      ]
+    }
+  ]
+}
