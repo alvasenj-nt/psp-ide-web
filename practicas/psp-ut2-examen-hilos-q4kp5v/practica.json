@@ -1,0 +1,56 @@
+{
+  "esquema": 1,
+  "id": "psp-ut2-examen-hilos-q4kp5v",
+  "version": 1,
+  "titulo": "UT2 · Examen de hilos y concurrencia",
+  "proyecto": "examen-hilos",
+  "readme": "README.txt",
+  "resultado": {
+    "patron": "Resultado coherente: ([^ \n]+)",
+    "texto": "resultado coherente: $1"
+  },
+  "ejercicios": [
+    {
+      "paquete": "ejercicio1",
+      "principal": "Main",
+      "archivos": [
+        {
+          "nombre": "Horno.java",
+          "editable": true
+        },
+        {
+          "nombre": "Main.java",
+          "editable": false
+        }
+      ]
+    },
+    {
+      "paquete": "ejercicio2",
+      "principal": "Main",
+      "archivos": [
+        {
+          "nombre": "Farmacia.java",
+          "editable": true
+        },
+        {
+          "nombre": "Main.java",
+          "editable": false
+        }
+      ]
+    },
+    {
+      "paquete": "ejercicio3",
+      "principal": "Main",
+      "archivos": [
+        {
+          "nombre": "TunelLavado.java",
+          "editable": true
+        },
+        {
+          "nombre": "Main.java",
+          "editable": false
+        }
+      ]
+    }
+  ]
+}
