@@ -347,6 +347,345 @@ function actualizarCampos() {
   editor.addOverlay(overlayEclipse);
 }
 
+// ---------- autocompletado al estilo Eclipse (Ctrl+Espacio, '.' y syso) ----------
+
+const PLANTILLAS_ECLIPSE = {
+  syso: { text: 'System.out.println();', displayText: 'syso — System.out.println()', cursorOffset: -2 },
+  sysout: { text: 'System.out.println();', displayText: 'sysout — System.out.println()', cursorOffset: -2 },
+  syserr: { text: 'System.err.println();', displayText: 'syserr — System.err.println()', cursorOffset: -2 },
+};
+
+// Catálogo de métodos y constantes de las clases de la API de Java empleadas en PSP.
+// text: lo que se inserta; displayText: firma con parámetros y tipo de retorno;
+// cursorOffset: desplazamiento opcional del cursor al insertar (p. ej. dentro de los paréntesis).
+const API_JAVA = {
+  Object: [
+    { text: 'wait()', displayText: 'wait() : void' },
+    { text: 'wait()', displayText: 'wait(long timeout) : void', cursorOffset: -1 },
+    { text: 'notifyAll()', displayText: 'notifyAll() : void' },
+    { text: 'notify()', displayText: 'notify() : void' },
+    { text: 'toString()', displayText: 'toString() : String' },
+    { text: 'equals()', displayText: 'equals(Object obj) : boolean', cursorOffset: -1 },
+  ],
+  Thread: [
+    { text: 'sleep()', displayText: 'sleep(long millis) : void', cursorOffset: -1 },
+    { text: 'currentThread()', displayText: 'currentThread() : Thread' },
+    { text: 'interrupted()', displayText: 'interrupted() : boolean' },
+    { text: 'yield()', displayText: 'yield() : void' },
+    { text: 'start()', displayText: 'start() : void' },
+    { text: 'join()', displayText: 'join() : void' },
+    { text: 'join()', displayText: 'join(long millis) : void', cursorOffset: -1 },
+    { text: 'interrupt()', displayText: 'interrupt() : void' },
+    { text: 'isInterrupted()', displayText: 'isInterrupted() : boolean' },
+    { text: 'getName()', displayText: 'getName() : String' },
+    { text: 'setName()', displayText: 'setName(String name) : void', cursorOffset: -1 },
+    { text: 'getPriority()', displayText: 'getPriority() : int' },
+    { text: 'setPriority()', displayText: 'setPriority(int newPriority) : void', cursorOffset: -1 },
+    { text: 'getState()', displayText: 'getState() : Thread.State' },
+    { text: 'isAlive()', displayText: 'isAlive() : boolean' },
+    { text: 'run()', displayText: 'run() : void' },
+    { text: 'MAX_PRIORITY', displayText: 'MAX_PRIORITY : int (10)' },
+    { text: 'NORM_PRIORITY', displayText: 'NORM_PRIORITY : int (5)' },
+    { text: 'MIN_PRIORITY', displayText: 'MIN_PRIORITY : int (1)' },
+  ],
+  Runnable: [
+    { text: 'run()', displayText: 'run() : void' },
+  ],
+  Callable: [
+    { text: 'call()', displayText: 'call() : V' },
+  ],
+  Semaphore: [
+    { text: 'acquire()', displayText: 'acquire() : void' },
+    { text: 'acquire()', displayText: 'acquire(int permits) : void', cursorOffset: -1 },
+    { text: 'release()', displayText: 'release() : void' },
+    { text: 'release()', displayText: 'release(int permits) : void', cursorOffset: -1 },
+    { text: 'availablePermits()', displayText: 'availablePermits() : int' },
+    { text: 'tryAcquire()', displayText: 'tryAcquire() : boolean' },
+    { text: 'getQueueLength()', displayText: 'getQueueLength() : int' },
+    { text: 'isFair()', displayText: 'isFair() : boolean' },
+  ],
+  AtomicInteger: [
+    { text: 'incrementAndGet()', displayText: 'incrementAndGet() : int' },
+    { text: 'decrementAndGet()', displayText: 'decrementAndGet() : int' },
+    { text: 'getAndIncrement()', displayText: 'getAndIncrement() : int' },
+    { text: 'getAndDecrement()', displayText: 'getAndDecrement() : int' },
+    { text: 'addAndGet()', displayText: 'addAndGet(int delta) : int', cursorOffset: -1 },
+    { text: 'get()', displayText: 'get() : int' },
+    { text: 'set()', displayText: 'set(int newValue) : void', cursorOffset: -1 },
+    { text: 'compareAndSet()', displayText: 'compareAndSet(int expect, int update) : boolean', cursorOffset: -1 },
+  ],
+  ReentrantLock: [
+    { text: 'lock()', displayText: 'lock() : void' },
+    { text: 'unlock()', displayText: 'unlock() : void' },
+    { text: 'tryLock()', displayText: 'tryLock() : boolean' },
+    { text: 'tryLock()', displayText: 'tryLock(long timeout, TimeUnit unit) : boolean', cursorOffset: -1 },
+    { text: 'isFair()', displayText: 'isFair() : boolean' },
+    { text: 'isLocked()', displayText: 'isLocked() : boolean' },
+    { text: 'isHeldByCurrentThread()', displayText: 'isHeldByCurrentThread() : boolean' },
+    { text: 'getQueueLength()', displayText: 'getQueueLength() : int' },
+  ],
+  Queue: [
+    { text: 'add()', displayText: 'add(E e) : boolean', cursorOffset: -1 },
+    { text: 'offer()', displayText: 'offer(E e) : boolean', cursorOffset: -1 },
+    { text: 'poll()', displayText: 'poll() : E' },
+    { text: 'remove()', displayText: 'remove() : E' },
+    { text: 'peek()', displayText: 'peek() : E' },
+    { text: 'isEmpty()', displayText: 'isEmpty() : boolean' },
+    { text: 'size()', displayText: 'size() : int' },
+    { text: 'clear()', displayText: 'clear() : void' },
+  ],
+  ExecutorService: [
+    { text: 'submit()', displayText: 'submit(Callable<T> task) : Future<T>', cursorOffset: -1 },
+    { text: 'submit()', displayText: 'submit(Runnable task) : Future<?>', cursorOffset: -1 },
+    { text: 'execute()', displayText: 'execute(Runnable command) : void', cursorOffset: -1 },
+    { text: 'shutdown()', displayText: 'shutdown() : void' },
+    { text: 'shutdownNow()', displayText: 'shutdownNow() : List<Runnable>' },
+    { text: 'awaitTermination()', displayText: 'awaitTermination(long timeout, TimeUnit unit) : boolean', cursorOffset: -1 },
+    { text: 'isShutdown()', displayText: 'isShutdown() : boolean' },
+    { text: 'isTerminated()', displayText: 'isTerminated() : boolean' },
+  ],
+  Executors: [
+    { text: 'newFixedThreadPool()', displayText: 'newFixedThreadPool(int nThreads) : ExecutorService', cursorOffset: -1 },
+    { text: 'newSingleThreadExecutor()', displayText: 'newSingleThreadExecutor() : ExecutorService' },
+    { text: 'newCachedThreadPool()', displayText: 'newCachedThreadPool() : ExecutorService' },
+  ],
+  Future: [
+    { text: 'get()', displayText: 'get() : V' },
+    { text: 'get()', displayText: 'get(long timeout, TimeUnit unit) : V', cursorOffset: -1 },
+    { text: 'cancel(true)', displayText: 'cancel(boolean mayInterruptIfRunning) : boolean' },
+    { text: 'isDone()', displayText: 'isDone() : boolean' },
+    { text: 'isCancelled()', displayText: 'isCancelled() : boolean' },
+  ],
+  TimeUnit: [
+    { text: 'SECONDS', displayText: 'SECONDS : TimeUnit' },
+    { text: 'MILLISECONDS', displayText: 'MILLISECONDS : TimeUnit' },
+    { text: 'MINUTES', displayText: 'MINUTES : TimeUnit' },
+    { text: 'NANOSECONDS', displayText: 'NANOSECONDS : TimeUnit' },
+  ],
+  System: [
+    { text: 'out.println();', displayText: 'out.println(String x) : void', cursorOffset: -2 },
+    { text: 'out', displayText: 'out : PrintStream' },
+    { text: 'err', displayText: 'err : PrintStream' },
+    { text: 'currentTimeMillis()', displayText: 'currentTimeMillis() : long' },
+    { text: 'nanoTime()', displayText: 'nanoTime() : long' },
+  ],
+  PrintStream: [
+    { text: 'println();', displayText: 'println(String x) : void', cursorOffset: -2 },
+    { text: 'print();', displayText: 'print(String s) : void', cursorOffset: -2 },
+    { text: 'printf();', displayText: 'printf(String format, Object... args) : PrintStream', cursorOffset: -2 },
+  ],
+  Math: [
+    { text: 'random()', displayText: 'random() : double' },
+    { text: 'min()', displayText: 'min(int a, int b) : int', cursorOffset: -1 },
+    { text: 'max()', displayText: 'max(int a, int b) : int', cursorOffset: -1 },
+  ],
+  String: [
+    { text: 'equals()', displayText: 'equals(Object anObject) : boolean', cursorOffset: -1 },
+    { text: 'length()', displayText: 'length() : int' },
+    { text: 'trim()', displayText: 'trim() : String' },
+    { text: 'isEmpty()', displayText: 'isEmpty() : boolean' },
+  ],
+};
+API_JAVA.LinkedList = API_JAVA.Queue;
+API_JAVA.ArrayDeque = API_JAVA.Queue;
+API_JAVA.List = API_JAVA.Queue;
+API_JAVA.ArrayList = API_JAVA.Queue;
+API_JAVA.Lock = API_JAVA.ReentrantLock;
+
+const PALABRAS_JAVA = [
+  'synchronized', 'volatile', 'private', 'public', 'protected', 'final', 'static',
+  'try', 'catch', 'finally', 'throw', 'throws', 'return', 'new', 'while', 'for', 'if', 'else',
+  'boolean', 'int', 'long', 'void', 'true', 'false', 'null', 'this',
+  'Thread', 'Runnable', 'Callable', 'Object', 'String', 'System', 'Math',
+  'Queue', 'LinkedList', 'ArrayDeque', 'Semaphore', 'AtomicInteger', 'ReentrantLock',
+  'ExecutorService', 'Executors', 'Future', 'TimeUnit',
+  'InterruptedException', 'TimeoutException', 'ExecutionException',
+];
+
+function normalizarTipo(tipo) {
+  const limpio = tipo.replace(/<.*>/g, '').replace(/\[\]/g, '').trim();
+  return limpio.split('.').pop();
+}
+
+// Extrae tipos de variables/atributos y métodos declarados en los archivos del paquete actual
+function analizarContextoPaquete(paquete) {
+  const tiposVars = {};
+  const metodosPorClase = {};
+  const identificadores = new Set();
+  const archivos = Object.keys(ARCHIVOS).filter((n) => esJava(n) && (!paquete || paqueteDe(n) === paquete));
+
+  archivos.forEach((n) => {
+    const texto = estado.docs[n] ? estado.docs[n].getValue() : (estado.plantillas[n] || '');
+    // Clases del archivo y sus métodos
+    const reClase = /\bclass\s+([A-Za-z_$][\w$]*)/g;
+    const clases = [];
+    let m;
+    while ((m = reClase.exec(texto)) !== null) {
+      clases.push({ nombre: m[1], pos: m.index });
+      identificadores.add(m[1]);
+      if (!metodosPorClase[m[1]]) metodosPorClase[m[1]] = [];
+    }
+    const claseEn = (pos) => {
+      let actual = clases[0] ? clases[0].nombre : nombreCorto(n).replace(/\.java$/, '');
+      for (const c of clases) { if (c.pos <= pos) actual = c.nombre; }
+      return actual;
+    };
+
+    // Declaraciones de atributos, variables locales y parámetros: Tipo<...> nombre
+    const reDecl = /\b([A-Z][\w$]*(?:\s*<[^>;{}]*>)?)\s+([a-z_$][\w$]*)\s*(?=[=,;)\]])/g;
+    while ((m = reDecl.exec(texto)) !== null) {
+      const tipo = normalizarTipo(m[1]);
+      if (!PRIMITIVOS.has(tipo)) {
+        tiposVars[m[2]] = tipo;
+        identificadores.add(m[2]);
+      }
+    }
+    const reDeclPrim = /\b(?:int|long|boolean|double|float|String)\s+([a-zA-Z_$][\w$]*)\s*(?=[=,;)\]])/g;
+    while ((m = reDeclPrim.exec(texto)) !== null) identificadores.add(m[1]);
+
+    // Declaraciones de métodos: [modificadores] Tipo nombre(params)
+    const reMetodo = /^[ \t]*(?:(?:public|protected|private|static|final|synchronized)\s+)+([\w$<>[\]]+)\s+([a-z_$][\w$]*)\s*\(([^)]*)\)/gm;
+    while ((m = reMetodo.exec(texto)) !== null) {
+      const retorno = m[1];
+      const nombreMet = m[2];
+      const params = m[3].trim();
+      if (['if', 'while', 'for', 'switch', 'catch', 'synchronized'].includes(nombreMet)) continue;
+      const cls = claseEn(m.index);
+      if (!metodosPorClase[cls]) metodosPorClase[cls] = [];
+      const conArgs = params.length > 0;
+      const item = {
+        text: nombreMet + '()',
+        displayText: nombreMet + '(' + params + ') : ' + retorno,
+        cursorOffset: conArgs ? -1 : 0,
+      };
+      if (!metodosPorClase[cls].some((x) => x.displayText === item.displayText)) {
+        metodosPorClase[cls].push(item);
+      }
+      identificadores.add(nombreMet);
+    }
+  });
+  return { tiposVars, metodosPorClase, identificadores };
+}
+
+function crearOpcionHint(item) {
+  return {
+    text: item.text,
+    displayText: item.displayText || item.text,
+    hint(cm, data, self) {
+      cm.replaceRange(self.text, data.from, data.to);
+      if (item.cursorOffset) {
+        const pos = cm.getCursor();
+        cm.setCursor({ line: pos.line, ch: pos.ch + item.cursorOffset });
+      }
+    },
+  };
+}
+
+// Si el cursor está justo detrás de syso / sysout / syserr, lo expande a System.out.println()
+function expandirPlantillaEclipse(cm) {
+  if (!esJava(estado.activo) || ARCHIVOS[estado.activo].soloLectura) return false;
+  const cur = cm.getCursor();
+  const linea = cm.getLine(cur.line).slice(0, cur.ch);
+  const m = linea.match(/(?:^|[^\w$.])(syso|sysout|syserr)$/);
+  if (!m) return false;
+  const clave = m[1];
+  const tpl = PLANTILLAS_ECLIPSE[clave];
+  const desde = { line: cur.line, ch: cur.ch - clave.length };
+  cm.replaceRange(tpl.text, desde, cur);
+  const nuevaPos = cm.getCursor();
+  cm.setCursor({ line: nuevaPos.line, ch: nuevaPos.ch + (tpl.cursorOffset || 0) });
+  return true;
+}
+
+function obtenerSugerenciasJava(cm) {
+  if (!esJava(estado.activo) || ARCHIVOS[estado.activo].soloLectura) return null;
+  const cur = cm.getCursor();
+  const antes = cm.getLine(cur.line).slice(0, cur.ch);
+  const ctx = analizarContextoPaquete(paqueteDe(estado.activo));
+
+  // Caso 1: acceso con punto (objeto.prefijo o Clase.metodo().prefijo)
+  const mPunto = antes.match(/([A-Za-z_$][\w$]*(?:\s*\(\s*\))?(?:\.[A-Za-z_$][\w$]*(?:\s*\(\s*\))?)*)\.([A-Za-z_$][\w$]*)?$/);
+  if (mPunto) {
+    const receptor = mPunto[1].replace(/\s+/g, '');
+    const prefijo = (mPunto[2] || '').toLowerCase();
+    const desde = { line: cur.line, ch: cur.ch - (mPunto[2] ? mPunto[2].length : 0) };
+    let candidatos = [];
+
+    if (receptor === 'System.out' || receptor === 'System.err') {
+      candidatos = API_JAVA.PrintStream;
+    } else if (receptor === 'Thread.currentThread()') {
+      candidatos = API_JAVA.Thread;
+    } else if (receptor === 'this') {
+      const todas = [];
+      Object.values(ctx.metodosPorClase).forEach((l) => todas.push(...l));
+      candidatos = [...todas, ...API_JAVA.Object];
+    } else if (API_JAVA[receptor]) {
+      candidatos = API_JAVA[receptor];
+    } else if (ctx.metodosPorClase[receptor]) {
+      candidatos = ctx.metodosPorClase[receptor];
+    } else {
+      const tipo = ctx.tiposVars[receptor];
+      if (tipo && API_JAVA[tipo]) {
+        candidatos = API_JAVA[tipo];
+      } else if (tipo && ctx.metodosPorClase[tipo]) {
+        candidatos = [...ctx.metodosPorClase[tipo], ...API_JAVA.Object];
+      } else {
+        // Si no se conoce el tipo exacto, ofrecer métodos del paquete y los más habituales de concurrencia
+        const conocidos = new Map();
+        Object.values(ctx.metodosPorClase).forEach((l) => l.forEach((it) => conocidos.set(it.displayText, it)));
+        ['Semaphore', 'AtomicInteger', 'Queue', 'ReentrantLock', 'ExecutorService', 'Future', 'Thread', 'Object']
+          .forEach((t) => API_JAVA[t].forEach((it) => conocidos.set(it.displayText, it)));
+        candidatos = Array.from(conocidos.values());
+      }
+    }
+
+    const filtrados = candidatos
+      .filter((it) => it.text.toLowerCase().startsWith(prefijo))
+      .map(crearOpcionHint);
+    return filtrados.length ? { list: filtrados, from: desde, to: cur } : null;
+  }
+
+  // Caso 2: identificador sin punto delante (Ctrl+Espacio)
+  const mPalabra = antes.match(/([A-Za-z_$][\w$]*)?$/);
+  const prefijo = ((mPalabra && mPalabra[1]) || '').toLowerCase();
+  const desde = { line: cur.line, ch: cur.ch - prefijo.length };
+  const opciones = [];
+  const vistos = new Set();
+  const anadir = (item) => {
+    const clave = item.displayText || item.text;
+    if (!vistos.has(clave) && item.text.toLowerCase().startsWith(prefijo)) {
+      vistos.add(clave);
+      opciones.push(crearOpcionHint(item));
+    }
+  };
+
+  // Plantillas syso / sysout / syserr
+  Object.keys(PLANTILLAS_ECLIPSE).forEach((k) => {
+    if (k.startsWith(prefijo)) {
+      vistos.add(k);
+      opciones.push(crearOpcionHint(PLANTILLAS_ECLIPSE[k]));
+    }
+  });
+  // Métodos intrínsecos de Object (wait, notifyAll, notify) y de las clases del paquete
+  API_JAVA.Object.slice(0, 4).forEach(anadir);
+  Object.values(ctx.metodosPorClase).forEach((l) => l.forEach(anadir));
+  // Variables y atributos declarados en el paquete
+  ctx.identificadores.forEach((id) => anadir({
+    text: id,
+    displayText: ctx.tiposVars[id] ? id + ' : ' + ctx.tiposVars[id] : id,
+  }));
+  // Palabras clave y clases habituales de PSP
+  PALABRAS_JAVA.forEach((w) => anadir({ text: w, displayText: w }));
+
+  return opciones.length ? { list: opciones, from: desde, to: cur } : null;
+}
+
+function activarAutocompletado() {
+  if (!editor || !editor.showHint) return;
+  if (expandirPlantillaEclipse(editor)) return;
+  editor.showHint({ hint: obtenerSugerenciasJava, completeSingle: false });
+}
+
 function crearEditor() {
   Object.keys(ARCHIVOS).forEach((n) => {
     const guardado = ARCHIVOS[n].soloLectura ? null : leerAlmacen('archivo:' + n);
@@ -367,11 +706,21 @@ function crearEditor() {
     highlightSelectionMatches: MARCADO_APARICIONES,
     gutters: ['marcas-error', 'CodeMirror-linenumbers'],
     extraKeys: {
-      Tab: (cm) => (cm.somethingSelected() ? cm.indentSelection('add') : cm.replaceSelection('    ')),
+      'Ctrl-Space': () => activarAutocompletado(),
+      Tab: (cm) => {
+        if (cm.somethingSelected()) return cm.indentSelection('add');
+        if (expandirPlantillaEclipse(cm)) return;
+        cm.replaceSelection('    ');
+      },
       'Shift-Tab': 'indentLess',
     },
   });
   abrirArchivo(estado.activo);
+  editor.on('inputRead', (cm, cambio) => {
+    if (cambio.origin === '+input' && cambio.text.length === 1 && cambio.text[0] === '.') {
+      cm.showHint({ hint: obtenerSugerenciasJava, completeSingle: false });
+    }
+  });
   editor.on('change', () => {
     if (!ARCHIVOS[estado.activo].soloLectura) {
       escribirAlmacen('archivo:' + estado.activo, editor.getValue());
